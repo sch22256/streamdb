@@ -1,0 +1,13 @@
+# Cloud-Verbindungen für den Vergleich lokal <-> Cloud.
+# 1. Diese Datei kopieren:   cp cloud.properties.example cloud.properties
+# 2. In cloud.properties die eigenen Werte eintragen (Anleitung: docs/cloud.md)
+# 3. App neu starten – im Frontend erscheinen dann zusätzlich die Cloud-Datenbanken.
+# cloud.properties steht in .gitignore: Passwörter niemals committen!
+
+# MongoDB Atlas: Connection String aus Atlas -> Connect -> Drivers (Java), <db_password> ersetzen
+streamdb.cloud.mongo-uri=mongodb+srv://BENUTZER:PASSWORT@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
+
+# Optional: PostgreSQL in der Cloud (z. B. Neon oder Supabase, Free Tier). Leer lassen = nur Mongo in der Cloud.
+streamdb.cloud.postgres-url=
+streamdb.cloud.postgres-user=
+streamdb.cloud.postgres-password=

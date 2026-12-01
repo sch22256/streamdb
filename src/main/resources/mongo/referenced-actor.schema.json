@@ -1,0 +1,14 @@
+{
+  "$jsonSchema": {
+    "title": "Schauspieler (referencing)",
+    "bsonType": "object",
+    "required": ["_id", "firstName", "lastName"],
+    "additionalProperties": false,
+    "properties": {
+      "_id":       { "bsonType": "int", "minimum": 1 },
+      "firstName": { "bsonType": "string", "minLength": 1 },
+      "lastName":  { "bsonType": "string", "minLength": 1 },
+      "birthYear": { "bsonType": ["int", "null"] }
+    }
+  }
+}

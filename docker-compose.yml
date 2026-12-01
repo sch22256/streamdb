@@ -1,0 +1,43 @@
+name: streamdb
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: streamdb-postgres
+    environment:
+      POSTGRES_USER: streamdb
+      POSTGRES_PASSWORD: streamdb
+      POSTGRES_DB: streamdb
+    ports:
+      - "5433:5432"          # 5433, damit ein lokal installiertes Postgres nicht stört
+    # Beide DBs bekommen ~1 GB Cache, damit der Vergleich fair bleibt
+    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "max_wal_size=2GB"]
+    shm_size: 1gb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U streamdb"]
+      interval: 3s
+      retries: 20
+
+  mongo:
+    image: mongo:8.0
+    container_name: streamdb-mongo
+    ports:
+      - "27017:27017"
+    command: ["--wiredTigerCacheSizeGB", "1"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      retries: 20
+
+  # Lasttest-/Benchmark-Runner. Start:  docker compose run --rm k6 run /scripts/benchmark.js
+  k6:
+    image: grafana/k6:1.8.3
+    profiles: ["k6"]
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results
+    environment:
+      BASE_URL: http://host.docker.internal:8080
+      RESULTS_DIR: /results
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -1,0 +1,38 @@
+{
+  "$jsonSchema": {
+    "title": "Film (referencing)",
+    "bsonType": "object",
+    "required": ["_id", "title", "releaseYear", "durationMin", "rating", "price", "genres", "cast"],
+    "additionalProperties": false,
+    "properties": {
+      "_id":         { "bsonType": ["long", "int"] },
+      "title":       { "bsonType": "string", "minLength": 1, "maxLength": 200 },
+      "releaseYear": { "bsonType": "int", "minimum": 1888, "maximum": 2100 },
+      "durationMin": { "bsonType": "int", "minimum": 1, "maximum": 1000 },
+      "rating":      { "bsonType": ["double", "int"], "minimum": 0, "maximum": 10 },
+      "price":       { "bsonType": ["double", "int"], "minimum": 0 },
+      "genres": {
+        "bsonType": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "enum": ["Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family",
+                   "Fantasy", "Horror", "Mystery", "Romance", "Science Fiction", "Thriller", "Western"]
+        }
+      },
+      "cast": {
+        "bsonType": "array",
+        "items": {
+          "bsonType": "object",
+          "required": ["actorId", "role", "billing"],
+          "additionalProperties": false,
+          "properties": {
+            "actorId": { "bsonType": "int", "minimum": 1 },
+            "role":    { "bsonType": "string", "minLength": 1 },
+            "billing": { "bsonType": "int", "minimum": 1 }
+          }
+        }
+      }
+    }
+  }
+}

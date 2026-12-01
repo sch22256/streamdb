@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StreamDB Vergleich</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <strong>StreamDB</strong>
+    <span>PostgreSQL vs. MongoDB · embedded vs. referencing</span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="data" aria-selected="true">Daten</button>
+    <button role="tab" data-tab="bench">Benchmark</button>
+    <button role="tab" data-tab="explain">Explain &amp; Index</button>
+    <button role="tab" data-tab="schema">JSON-Schema</button>
+    <button role="tab" data-tab="models">Modelle</button>
+  </nav>
+</header>
+
+<section class="stores" id="storeCards" aria-label="Zustand der Datenbanken"></section>
+
+<main>
+  <!-- ============================================================ DATEN -->
+  <section id="tab-data" class="tab">
+    <div class="data-layout">
+      <div class="card">
+        <div class="row wrap">
+          <div class="segmented" id="storePicker" role="radiogroup" aria-label="Datenbank"></div>
+          <span class="spacer"></span>
+          <button id="btnRandom" class="btn">+ Zufälliger Film</button>
+          <button id="btnNew" class="btn">+ Neuer Film…</button>
+          <button id="btnReset" class="btn ghost">Daten neu erzeugen…</button>
+        </div>
+        <form id="filterForm" class="row wrap filters">
+          <label>Genre
+            <select name="genre"><option value="">alle</option></select>
+          </label>
+          <label>ab Jahr
+            <input name="minYear" type="number" min="1888" max="2100" placeholder="z. B. 2000">
+          </label>
+          <label class="grow">Titel enthält
+            <input name="q" type="search" placeholder="z. B. Horizon">
+          </label>
+          <label>Sortierung
+            <select name="sort">
+              <option value="id">ID</option>
+              <option value="rating">Rating ↓</option>
+              <option value="year">Jahr ↓</option>
+              <option value="title">Titel</option>
+            </select>
+          </label>
+          <button class="btn primary" type="submit">Suchen</button>
+        </form>
+        <p class="muted small" id="listInfo">–</p>
+        <div class="table-wrap">
+          <table class="grid" id="movieTable">
+            <thead>
+            <tr><th class="num">ID</th><th>Titel</th><th class="num">Jahr</th><th>Genres</th>
+              <th class="num">Rating</th><th class="num">Preis</th><th class="num">Cast</th><th class="num">Reviews</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="row pager">
+          <button class="btn ghost" id="prevPage">‹ Zurück</button>
+          <span class="muted small" id="pageInfo"></span>
+          <button class="btn ghost" id="nextPage">Weiter ›</button>
+        </div>
+      </div>
+
+      <aside class="card detail" id="detail">
+        <p class="muted">Film in der Tabelle anklicken, um Details zu sehen, zu bearbeiten oder zu löschen.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ BENCHMARK -->
+  <section id="tab-bench" class="tab" hidden>
+    <div class="card">
+      <h2>Benchmark konfigurieren</h2>
+      <p class="muted small">Pro Variante × Skalierung × Datenbank: Struktur neu anlegen → N Filme schreiben → alle Operationen messen.
+        Gemessen wird serverseitig (DB-Zugriff + Mapping auf Java-Objekte), ohne HTTP-Overhead – genau wie im k6-Skript.</p>
+      <form id="benchForm" class="bench-form">
+        <fieldset>
+          <legend>Datenbanken</legend>
+          <div id="benchStores" class="checks"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Skalierungen</legend>
+          <div class="checks" id="benchScales">
+            <label><input type="checkbox" value="100" checked> 100</label>
+            <label><input type="checkbox" value="1000" checked> 1.000</label>
+            <label><input type="checkbox" value="10000"> 10.000</label>
+            <label><input type="checkbox" value="100000"> 100.000</label>
+            <label>eigene <input type="number" id="customScale" min="1" max="1000000" placeholder="z. B. 50000"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Testvariante</legend>
+          <div class="checks" id="benchVariants">
+            <label><input type="checkbox" value="plain" checked> ohne Index</label>
+            <label><input type="checkbox" value="index" checked> mit Index</label>
+            <label><input type="checkbox" value="schema"> mit JSON-Schema</label>
+            <label><input type="checkbox" value="index+schema"> Index + Schema</label>
+          </div>
+        </fieldset>
+        <fieldset class="wide">
+          <legend>Operationen</legend>
+          <div id="benchOps" class="checks cols"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Optionen</legend>
+          <div class="checks">
+            <label>Wiederholungen <input type="number" id="benchRepeat" min="1" max="20" value="3"></label>
+            <label>Insert
+              <select id="benchMode">
+                <option value="bulk">bulk (Batch / insertMany)</option>
+                <option value="single">single (1 Commit / insertOne pro Film)</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="benchWarmup" checked> Warm-up</label>
+          </div>
+        </fieldset>
+        <div class="row">
+          <button class="btn primary" type="submit" id="benchStart">Benchmark starten</button>
+          <button class="btn ghost" type="button" id="benchCancel" disabled>Abbrechen</button>
+        </div>
+      </form>
+      <div id="benchProgress" class="progress" hidden>
+        <div class="bar"><span></span></div>
+        <p class="small" id="benchStep"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row wrap">
+        <h2 class="grow">Ergebnisse</h2>
+        <label class="inline">Lauf <select id="resJob"></select></label>
+        <label class="inline">Variante <select id="resVariant"></select></label>
+        <label class="inline">Skalierung <select id="resScale"></select></label>
+        <label class="inline"><input type="checkbox" id="resLog" checked> log. Skala</label>
+        <button class="btn ghost" id="resCsv">CSV</button>
+      </div>
+      <p class="muted small" id="resInfo">Noch keine Ergebnisse – Benchmark starten oder k6 ausführen.</p>
+      <div class="chart-box"><canvas id="resChart" aria-label="Laufzeiten pro Operation und Datenbank"></canvas></div>
+      <div class="table-wrap">
+        <table class="grid" id="resTable"></table>
+      </div>
+      <h3>Cloud-Vergleich</h3>
+      <p class="muted small">Mittelwert lokal (Docker) → Cloud bei gleicher Variante und Skalierung. Faktor &gt; 1 = Cloud langsamer.
+        Die Latenz pro Round-Trip steht oben auf den Karten.</p>
+      <div class="table-wrap"><table class="grid" id="cloudTable"></table></div>
+      <h3>Index-Vergleich</h3>
+      <p class="muted small">Mittelwert ohne → mit Index (gleiche Skalierung). Faktor &lt; 1 = mit Index schneller.</p>
+      <div class="table-wrap"><table class="grid" id="idxTable"></table></div>
+      <h3>JSON-Schema-Vergleich (Insert)</h3>
+      <div class="table-wrap"><table class="grid" id="schemaCmpTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ EXPLAIN -->
+  <section id="tab-explain" class="tab" hidden>
+    <div class="card">
+      <div class="row wrap">
+        <h2 class="grow">Ausführungspläne</h2>
+        <label class="inline">Abfrage <select id="explainQuery"></select></label>
+        <button class="btn primary" id="explainRun">Explain für alle 3 DBs</button>
+      </div>
+      <p class="muted small">Tipp: oben bei einer Datenbank den Index umschalten und Explain erneut ausführen –
+        aus <code>COLLSCAN</code> wird <code>IXSCAN</code>, aus <code>Seq Scan</code> ein <code>Index Scan</code>.</p>
+      <div class="three" id="explainOut"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ SCHEMA -->
+  <section id="tab-schema" class="tab" hidden>
+    <div class="schema-layout">
+      <div class="card">
+        <div class="row wrap">
+          <h2 class="grow">$jsonSchema-Validator</h2>
+          <select id="schemaPick"></select>
+        </div>
+        <pre class="code" id="schemaText"></pre>
+      </div>
+      <div class="card">
+        <div class="row wrap">
+          <h2 class="grow">Verletzungs-Tests</h2>
+          <button class="btn primary" id="schemaRunOn">Mit Schema testen</button>
+          <button class="btn ghost" id="schemaRunOff">Ohne Schema testen</button>
+        </div>
+        <p class="muted small">Läuft in einer eigenen Datenbank (<code>streamdb_schematests</code>), die Benchmark-Daten bleiben unberührt.
+          Dieselben Fälle prüft auch der JUnit-Test <code>SchemaValidationTest</code>.</p>
+        <p class="small" id="schemaSummary"></p>
+        <div class="table-wrap"><table class="grid" id="schemaTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ MODELLE -->
+  <section id="tab-models" class="tab" hidden>
+    <div class="card">
+      <div class="row wrap">
+        <h2 class="grow">Derselbe Film in allen drei Modellen</h2>
+        <label class="inline">Film-ID <input type="number" id="modelId" value="7" min="1"></label>
+        <button class="btn primary" id="modelShow">Anzeigen</button>
+      </div>
+      <p class="muted small">Relational: 6 Tabellen, die Detailseite braucht Joins. Embedded: ein Dokument, ein Zugriff.
+        Referencing: Film-Dokument mit actorId-Referenzen + eigene Collections für Schauspieler und Reviews.</p>
+      <div class="three" id="modelOut"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Dialog: Film anlegen -->
+<dialog id="movieDialog">
+  <form method="dialog" id="movieForm">
+    <h2>Neuer Film</h2>
+    <p class="muted small">Besetzung wird aus dem Generator übernommen. Gleiche ID → gleicher Film in jeder DB.</p>
+    <label>Titel <input name="title" required maxlength="200" value="Mein Testfilm"></label>
+    <div class="row">
+      <label>Jahr <input name="releaseYear" type="number" required value="2024"></label>
+      <label>Dauer (min) <input name="durationMin" type="number" value="120"></label>
+    </div>
+    <div class="row">
+      <label>Rating <input name="rating" type="number" step="0.1" value="7.5"></label>
+      <label>Preis <input name="price" type="number" step="0.01" value="3.99"></label>
+    </div>
+    <label>Genres <select name="genres" multiple size="6"></select></label>
+    <div class="row end">
+      <button class="btn ghost" value="cancel" formnovalidate>Abbrechen</button>
+      <button class="btn primary" value="ok">Anlegen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Dialog: Daten neu erzeugen -->
+<dialog id="resetDialog">
+  <form method="dialog" id="resetForm">
+    <h2>Daten neu erzeugen</h2>
+    <p class="muted small">Löscht die aktuelle Datenbank, legt die Struktur in der gewählten Variante neu an und schreibt N Filme.</p>
+    <label>Anzahl Filme <input name="count" type="number" min="0" max="1000000" value="1000"></label>
+    <label>Variante
+      <select name="variant">
+        <option value="plain">ohne Index</option>
+        <option value="index">mit Index</option>
+        <option value="schema">mit JSON-Schema</option>
+        <option value="index+schema">Index + Schema</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" name="all" checked> für alle drei Datenbanken</label>
+    <div class="row end">
+      <button class="btn ghost" value="cancel" formnovalidate>Abbrechen</button>
+      <button class="btn primary" value="ok">Neu erzeugen</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

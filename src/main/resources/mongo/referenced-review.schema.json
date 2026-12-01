@@ -1,0 +1,16 @@
+{
+  "$jsonSchema": {
+    "title": "Review (referencing)",
+    "bsonType": "object",
+    "required": ["_id", "movieId", "user", "stars", "createdAt"],
+    "additionalProperties": false,
+    "properties": {
+      "_id":       { "bsonType": "objectId" },
+      "movieId":   { "bsonType": ["long", "int"] },
+      "user":      { "bsonType": "string", "minLength": 1 },
+      "stars":     { "bsonType": "int", "minimum": 1, "maximum": 5 },
+      "comment":   { "bsonType": ["string", "null"] },
+      "createdAt": { "bsonType": "date" }
+    }
+  }
+}
